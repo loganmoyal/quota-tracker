@@ -1,0 +1,1166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>GitHub Quota Tracker</title>
+<style>
+  :root {
+    --bg: #f6f8fa;
+    --panel: #ffffff;
+    --border: #d0d7de;
+    --text: #1f2328;
+    --muted: #656d76;
+    --accent: #0969da;
+    --accent-soft: #ddf4ff;
+    --good: #1a7f37;
+    --good-soft: #dafbe1;
+    --warn: #9a6700;
+    --warn-soft: #fff8c5;
+    --bad: #cf222e;
+    --bad-soft: #ffebe9;
+    --projected: #8250df;
+    --header-bg: #24292f;
+    --header-fg: #ffffff;
+    --shadow: 0 1px 0 rgba(31,35,40,0.04), 0 1px 2px rgba(31,35,40,0.04);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 0 20px 80px; }
+
+  /* GitHub-styled top bar */
+  .topbar {
+    background: var(--header-bg);
+    color: var(--header-fg);
+    padding: 14px 0;
+    margin-bottom: 24px;
+    border-bottom: 1px solid #1b1f24;
+  }
+  .topbar-inner {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 0 20px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .brand-logo {
+    color: #ffffff;
+    flex-shrink: 0;
+  }
+  .brand-title {
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  .brand-title .sub {
+    font-weight: 400;
+    color: rgba(255,255,255,0.7);
+    margin-left: 8px;
+  }
+
+  header.top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+    padding-top: 4px;
+  }
+  header.top h1 {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  .save-status {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .save-status.saved { color: var(--good); }
+
+  .meta {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    margin-bottom: 20px;
+    box-shadow: var(--shadow);
+  }
+  .field label {
+    display: block;
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 4px;
+    font-weight: 500;
+  }
+  .field input, .field select {
+    width: 100%;
+    padding: 6px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 14px;
+    background: #fff;
+    font-family: inherit;
+  }
+  .field input:focus, .field select:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(9,105,218,0.2);
+  }
+
+  .weights-row {
+    display: flex;
+    gap: 16px;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    margin: 0 0 20px;
+    padding: 12px 14px;
+    background: #f6f8fa;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+  .weight-field { display: flex; flex-direction: column; }
+  .weight-field label {
+    font-size: 12px;
+    color: var(--muted);
+    font-weight: 500;
+    margin-bottom: 4px;
+  }
+  .weight-input-wrap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .weight-input-wrap input {
+    width: 72px;
+    padding: 6px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 14px;
+    text-align: right;
+    font-family: inherit;
+    background: #fff;
+  }
+  .weight-input-wrap input:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(9,105,218,0.2);
+  }
+  .weight-row-hint {
+    margin: 0;
+    flex: 1 1 100%;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  @media (min-width: 700px) {
+    .weight-row-hint { flex: 1 1 auto; align-self: center; }
+  }
+  .weight-warn { color: var(--bad); font-weight: 600; }
+
+  section.card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-bottom: 20px;
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+  section.card > h2 {
+    margin: 0;
+    padding: 14px 18px;
+    font-size: 15px;
+    font-weight: 600;
+    border-bottom: 1px solid var(--border);
+    background: #f6f8fa;
+  }
+  .card-body { padding: 16px 18px; }
+
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+  }
+  @media (max-width: 700px) { .grid-2 { grid-template-columns: 1fr; } }
+
+  table.q {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  table.q td {
+    padding: 8px 6px;
+    border-bottom: 1px solid #eaeef2;
+    vertical-align: middle;
+  }
+  table.q tr:last-child td { border-bottom: none; }
+  table.q td.label {
+    color: var(--muted);
+    font-size: 13px;
+    width: 50%;
+  }
+  table.q td.value {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    font-weight: 500;
+  }
+  table.q td.value.computed {
+    color: var(--text);
+  }
+  table.q td.value.projected {
+    color: var(--projected);
+    font-style: italic;
+  }
+
+  input.num {
+    width: 100%;
+    max-width: 180px;
+    padding: 6px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    text-align: right;
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+    font-family: inherit;
+    background: #fff;
+  }
+  input.num:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(9,105,218,0.2);
+  }
+  input.num.placeholder-projected::placeholder {
+    color: var(--projected);
+    font-style: italic;
+  }
+  td.input-cell {
+    text-align: right;
+    width: 50%;
+  }
+
+  .row-total td {
+    border-top: 2px solid var(--border) !important;
+    padding-top: 12px;
+    font-weight: 600;
+  }
+  .row-total td.label { color: var(--text); }
+
+  .summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px;
+    margin-top: 16px;
+  }
+  .stat {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 14px;
+    background: #fafbfc;
+  }
+  .stat .lab { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  .stat .val {
+    font-size: 22px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .stat.good .val { color: var(--good); }
+  .stat.bad  .val { color: var(--bad); }
+  .stat.warn .val { color: var(--warn); }
+  .stat.good { background: var(--good-soft); border-color: #aceebb; }
+  .stat.bad  { background: var(--bad-soft);  border-color: #ffcecb; }
+  .stat.warn { background: var(--warn-soft); border-color: #f0d878; }
+
+  .bar-wrap {
+    background: #eaeef2;
+    border-radius: 999px;
+    height: 10px;
+    overflow: hidden;
+    margin-top: 8px;
+  }
+  .bar {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), #218bff);
+    transition: width 250ms ease;
+    border-radius: 999px;
+  }
+  .bar.good { background: linear-gradient(90deg, var(--good), #2da44e); }
+  .bar.warn { background: linear-gradient(90deg, var(--warn), #d4a72c); }
+  .bar.bad  { background: linear-gradient(90deg, var(--bad),  #ff7b72); }
+
+  .actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 12px;
+  }
+  button.btn {
+    border: 1px solid var(--border);
+    background: #f6f8fa;
+    color: var(--text);
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  button.btn:hover { background: #eef1f4; }
+  button.btn.primary {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+  }
+  button.btn.primary:hover { background: #0860c7; }
+  button.btn.danger {
+    color: var(--bad);
+    border-color: #ffcecb;
+    background: #fff;
+  }
+  button.btn.danger:hover { background: var(--bad-soft); }
+
+  .hint {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 6px;
+  }
+
+  .footer-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
+    margin-top: 8px;
+  }
+  .pct-big {
+    font-size: 36px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .pct-big.good { color: var(--good); }
+  .pct-big.warn { color: var(--warn); }
+  .pct-big.bad  { color: var(--bad); }
+
+  details.help {
+    margin-top: 12px;
+    padding: 10px 14px;
+    background: var(--accent-soft);
+    border-radius: 6px;
+    font-size: 13px;
+  }
+  details.help summary {
+    cursor: pointer;
+    font-weight: 500;
+    color: var(--accent);
+  }
+  details.help p { margin: 8px 0 0; color: var(--text); }
+
+  .page-foot {
+    max-width: 1100px;
+    margin: 32px auto 0;
+    padding: 16px 20px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 12px;
+    border-top: 1px solid var(--border);
+  }
+  .page-foot svg { vertical-align: -3px; margin-right: 4px; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-inner">
+    <svg class="brand-logo" viewBox="0 0 16 16" width="28" height="28" aria-hidden="true" focusable="false">
+      <path fill="currentColor" fill-rule="evenodd" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/>
+    </svg>
+    <span class="brand-title">GitHub<span class="sub">Quota Tracker</span></span>
+  </div>
+</div>
+
+<div class="wrap">
+
+  <header class="top">
+    <h1>Quota Tracker</h1>
+    <span id="saveStatus" class="save-status">Auto-saves to this browser</span>
+  </header>
+
+  <div class="meta">
+    <div class="field">
+      <label for="repName">Rep name</label>
+      <input id="repName" type="text" placeholder="e.g. Logan Moyal" />
+    </div>
+    <div class="field">
+      <label for="period">Period</label>
+      <input id="period" type="text" placeholder="e.g. H2 FY26 (or H1 FY27)" />
+    </div>
+    <div class="field">
+      <label for="lastUpdated">Last updated</label>
+      <input id="lastUpdated" type="text" readonly />
+    </div>
+  </div>
+
+  <!-- Quota setup -->
+  <section class="card">
+    <h2 data-tpl="1. Set your {h} quota">1. Set your H2 quota</h2>
+    <div class="card-body">
+      <p class="hint" style="margin-top:0">
+        Enter your quarterly quota for each stream. License carries <strong><span id="licWeightLab">40%</span> weight</strong> and Metered carries <strong><span id="metWeightLab">60%</span> weight</strong> in your blended attainment %. Change the period field above (e.g. "H1 FY27") to flip the tracker to the first half.
+      </p>
+
+      <div class="weights-row">
+        <div class="weight-field">
+          <label for="licWeightInput">License weight</label>
+          <div class="weight-input-wrap"><input id="licWeightInput" type="number" min="0" max="100" step="1" />%</div>
+        </div>
+        <div class="weight-field">
+          <label for="metWeightInput">Metered weight</label>
+          <div class="weight-input-wrap"><input id="metWeightInput" type="number" min="0" max="100" step="1" />%</div>
+        </div>
+        <p class="weight-row-hint" id="weightHint">Weights must sum to 100%. Editing one auto-adjusts the other.</p>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <h3 style="margin:0 0 8px;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;">
+            License <span style="color:var(--text);text-transform:none;letter-spacing:0;font-weight:600">(<span id="licWeightLab2">40%</span> weight)</span>
+          </h3>
+          <table class="q">
+            <tr>
+              <td class="label" data-tpl="{q1} license quota">Q3 license quota</td>
+              <td class="input-cell"><input id="q3LicQuota" class="num" type="text" inputmode="decimal" placeholder="0" /></td>
+            </tr>
+            <tr>
+              <td class="label" data-tpl="{q2} license quota">Q4 license quota</td>
+              <td class="input-cell"><input id="q4LicQuota" class="num" type="text" inputmode="decimal" placeholder="0" /></td>
+            </tr>
+            <tr class="row-total">
+              <td class="label" data-tpl="License {h} total">License H2 total</td>
+              <td class="value computed" id="licH2Total">$0</td>
+            </tr>
+          </table>
+        </div>
+        <div>
+          <h3 style="margin:0 0 8px;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;">
+            Metered <span style="color:var(--text);text-transform:none;letter-spacing:0;font-weight:600">(<span id="metWeightLab2">60%</span> weight)</span>
+          </h3>
+          <table class="q">
+            <tr>
+              <td class="label" data-tpl="{q1} metered quota">Q3 metered quota</td>
+              <td class="input-cell"><input id="q3MetQuota" class="num" type="text" inputmode="decimal" placeholder="0" /></td>
+            </tr>
+            <tr>
+              <td class="label" data-tpl="{q2} metered quota">Q4 metered quota</td>
+              <td class="input-cell"><input id="q4MetQuota" class="num" type="text" inputmode="decimal" placeholder="0" /></td>
+            </tr>
+            <tr class="row-total">
+              <td class="label" data-tpl="Metered {h} total">Metered H2 total</td>
+              <td class="value computed" id="metH2Total">$0</td>
+            </tr>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Q3 progress -->
+  <section class="card">
+    <h2 data-tpl="2. {q1} progress">2. Q3 progress</h2>
+    <div class="card-body">
+      <div class="grid-2">
+        <div>
+          <h3 style="margin:0 0 8px;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;">
+            License <span style="color:var(--text);text-transform:none;letter-spacing:0;font-weight:600">(<span data-tpl="{q1} quota: ">Q3 quota: </span><span id="q3LicQuotaLab">$0</span>)</span>
+          </h3>
+          <table class="q">
+            <tr>
+              <td class="label" data-tpl="{q1} Aviso">Q3 Aviso</td>
+              <td class="input-cell"><input id="q3Aviso" class="num" type="text" inputmode="decimal" placeholder="0" /></td>
+            </tr>
+            <tr>
+              <td class="label" data-tpl="{q1} Metered GHAS">Q3 Metered GHAS</td>
+              <td class="input-cell"><input id="q3Ghas" class="num" type="text" inputmode="decimal" placeholder="0" /></td>
+            </tr>
+            <tr>
+              <td class="label" data-tpl="{q1} Metered GHE">Q3 Metered GHE</td>
+              <td class="input-cell"><input id="q3Ghe" class="num" type="text" inputmode="decimal" placeholder="0" /></td>
+            </tr>
+            <tr class="row-total">
+              <td class="label" data-tpl="{q1} License total">Q3 License total</td>
+              <td class="value computed" id="q3LicTotal">$0</td>
+            </tr>
+          </table>
+        </div>
+        <div>
+          <h3 style="margin:0 0 8px;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;">
+            Metered <span style="color:var(--text);text-transform:none;letter-spacing:0;font-weight:600">(<span data-tpl="{q1} quota: ">Q3 quota: </span><span id="q3MetQuotaLab">$0</span>)</span>
+          </h3>
+          <table class="q">
+            <thead>
+              <tr>
+                <td class="label" style="font-weight:600;color:var(--text)">Month</td>
+                <td class="input-cell" style="font-weight:600;color:var(--text)">Actual / projected</td>
+              </tr>
+            </thead>
+            <tbody id="q3MetBody"></tbody>
+            <tfoot>
+              <tr class="row-total">
+                <td class="label" data-tpl="{q1} Metered total">Q3 Metered total</td>
+                <td class="value computed" id="q3MetTotal">$0</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+
+      <div class="summary">
+        <div class="stat" id="statQ3Lic">
+          <div class="lab">License attainment</div>
+          <div class="val" id="q3LicPctVal">0%</div>
+          <div class="bar-wrap"><div class="bar" id="q3LicBar" style="width:0%"></div></div>
+          <div class="hint" id="q3LicDetail" style="margin-top:6px"></div>
+        </div>
+        <div class="stat" id="statQ3Met">
+          <div class="lab">Metered attainment</div>
+          <div class="val" id="q3MetPctVal">0%</div>
+          <div class="bar-wrap"><div class="bar" id="q3MetBar" style="width:0%"></div></div>
+          <div class="hint" id="q3MetDetail" style="margin-top:6px"></div>
+        </div>
+        <div class="stat" id="statQ3Blended">
+          <div class="lab">Combined attainment (weighted)</div>
+          <div class="val" id="q3Pct">0%</div>
+          <div class="bar-wrap"><div class="bar" id="q3Bar" style="width:0%"></div></div>
+          <div class="hint weight-hint" style="margin-top:6px">License × 40% + Metered × 60%</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Q4 progress -->
+  <section class="card">
+    <h2 data-tpl="3. {q2} progress">3. Q4 progress</h2>
+    <div class="card-body">
+      <div class="grid-2">
+        <div>
+          <h3 style="margin:0 0 8px;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;">
+            License <span style="color:var(--text);text-transform:none;letter-spacing:0;font-weight:600">(<span data-tpl="{q2} quota: ">Q4 quota: </span><span id="q4LicQuotaLab">$0</span>)</span>
+          </h3>
+          <table class="q">
+            <tr>
+              <td class="label" data-tpl="{q2} Aviso">Q4 Aviso</td>
+              <td class="input-cell"><input id="q4Aviso" class="num" type="text" inputmode="decimal" placeholder="0" /></td>
+            </tr>
+            <tr>
+              <td class="label" data-tpl="{q2} Metered GHAS">Q4 Metered GHAS</td>
+              <td class="input-cell"><input id="q4Ghas" class="num" type="text" inputmode="decimal" placeholder="0" /></td>
+            </tr>
+            <tr>
+              <td class="label" data-tpl="{q2} Metered GHE">Q4 Metered GHE</td>
+              <td class="input-cell"><input id="q4Ghe" class="num" type="text" inputmode="decimal" placeholder="0" /></td>
+            </tr>
+            <tr class="row-total">
+              <td class="label" data-tpl="{q2} License total">Q4 License total</td>
+              <td class="value computed" id="q4LicTotal">$0</td>
+            </tr>
+          </table>
+        </div>
+        <div>
+          <h3 style="margin:0 0 8px;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;">
+            Metered <span style="color:var(--text);text-transform:none;letter-spacing:0;font-weight:600">(<span data-tpl="{q2} quota: ">Q4 quota: </span><span id="q4MetQuotaLab">$0</span>)</span>
+          </h3>
+          <table class="q">
+            <thead>
+              <tr>
+                <td class="label" style="font-weight:600;color:var(--text)">Month</td>
+                <td class="input-cell" style="font-weight:600;color:var(--text)">Actual / projected</td>
+              </tr>
+            </thead>
+            <tbody id="q4MetBody"></tbody>
+            <tfoot>
+              <tr class="row-total">
+                <td class="label" data-tpl="{q2} Metered total">Q4 Metered total</td>
+                <td class="value computed" id="q4MetTotal">$0</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+
+      <div class="summary">
+        <div class="stat" id="statQ4Lic">
+          <div class="lab">License attainment</div>
+          <div class="val" id="q4LicPctVal">0%</div>
+          <div class="bar-wrap"><div class="bar" id="q4LicBar" style="width:0%"></div></div>
+          <div class="hint" id="q4LicDetail" style="margin-top:6px"></div>
+        </div>
+        <div class="stat" id="statQ4Met">
+          <div class="lab">Metered attainment</div>
+          <div class="val" id="q4MetPctVal">0%</div>
+          <div class="bar-wrap"><div class="bar" id="q4MetBar" style="width:0%"></div></div>
+          <div class="hint" id="q4MetDetail" style="margin-top:6px"></div>
+        </div>
+        <div class="stat" id="statQ4Blended">
+          <div class="lab">Combined attainment (weighted)</div>
+          <div class="val" id="q4Pct">0%</div>
+          <div class="bar-wrap"><div class="bar" id="q4Bar" style="width:0%"></div></div>
+          <div class="hint weight-hint" style="margin-top:6px">License × 40% + Metered × 60%</div>
+        </div>
+      </div>
+
+      <details class="help">
+        <summary id="helpSummary">How is the Q4 attainment % calculated?</summary>
+        <p id="helpBody">
+          License % = Q4 license total ÷ Q4 license quota. Metered % = Q4 metered total ÷ Q4 metered quota.
+          Q4 blended % = (License % × 40%) + (Metered % × 60%), so the higher-weighted stream moves the needle more.
+          Enter metered actuals as each month closes; empty months count as zero.
+        </p>
+      </details>
+    </div>
+  </section>
+
+  <!-- H2 rollup -->
+  <section class="card">
+    <h2 data-tpl="4. {h} rollup">4. H2 rollup</h2>
+    <div class="card-body">
+      <div class="summary">
+        <div class="stat" id="statH2Lic">
+          <div class="lab">License attainment</div>
+          <div class="val" id="h2LicPctVal">0%</div>
+          <div class="bar-wrap"><div class="bar" id="h2LicBar" style="width:0%"></div></div>
+          <div class="hint" id="h2LicDetail" style="margin-top:6px"></div>
+        </div>
+        <div class="stat" id="statH2Met">
+          <div class="lab">Metered attainment</div>
+          <div class="val" id="h2MetPctVal">0%</div>
+          <div class="bar-wrap"><div class="bar" id="h2MetBar" style="width:0%"></div></div>
+          <div class="hint" id="h2MetDetail" style="margin-top:6px"></div>
+        </div>
+        <div class="stat" id="statH2Blended">
+          <div class="lab">Combined attainment (weighted)</div>
+          <div class="val" id="overallPct">0%</div>
+          <div class="bar-wrap"><div class="bar" id="overallBar" style="width:0%"></div></div>
+          <div class="hint weight-hint" style="margin-top:6px">License × 40% + Metered × 60%</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Actions -->
+  <section class="card">
+    <h2>Backup &amp; share</h2>
+    <div class="card-body">
+      <p class="hint" style="margin-top:0">
+        Your data is saved automatically in this browser only. Export a JSON file to back it up, share with your manager, or move to another computer.
+      </p>
+      <div class="actions">
+        <button class="btn primary" id="btnExport">Export JSON backup</button>
+        <button class="btn" id="btnImport">Import JSON backup</button>
+        <input type="file" id="fileImport" accept="application/json" style="display:none" />
+        <button class="btn" id="btnPrint">Print / Save as PDF</button>
+        <button class="btn danger" id="btnReset">Reset all data</button>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<footer class="page-foot">
+  <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">
+    <path fill="currentColor" fill-rule="evenodd" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/>
+  </svg>
+  Built for GitHub field teams · Your data stays in this browser
+</footer>
+
+<script>
+(function () {
+  "use strict";
+
+  const STORAGE_KEY = "quotaTracker.v3";
+  const DEFAULT_LIC_WEIGHT = 40; // percent
+  const MONTHS = ["M1", "M2", "M3", "M4", "M5", "M6"];
+
+  function parseHalf(period) {
+    return /^\s*H\s*1\b/i.test(period || "") ? 1 : 2;
+  }
+  function labelTokens(half) {
+    return half === 1
+      ? { h: "H1", q1: "Q1", q2: "Q2" }
+      : { h: "H2", q1: "Q3", q2: "Q4" };
+  }
+  function applyLabels(state) {
+    const t = labelTokens(parseHalf(state.period));
+    document.querySelectorAll("[data-tpl]").forEach((el) => {
+      el.textContent = el.dataset.tpl
+        .replace(/\{h\}/g, t.h)
+        .replace(/\{q1\}/g, t.q1)
+        .replace(/\{q2\}/g, t.q2);
+    });
+  }
+  function getWeights(state) {
+    let lic = parseInt(state.licWeight, 10);
+    if (!isFinite(lic)) lic = DEFAULT_LIC_WEIGHT;
+    lic = Math.max(0, Math.min(100, lic));
+    return { lic: lic, met: 100 - lic, licFrac: lic / 100, metFrac: (100 - lic) / 100 };
+  }
+
+  const fmtMoney = (n) => {
+    if (!isFinite(n)) n = 0;
+    const sign = n < 0 ? "-" : "";
+    const abs = Math.abs(n);
+    return sign + "$" + abs.toLocaleString("en-US", { maximumFractionDigits: 0 });
+  };
+  const fmtPct = (n) => {
+    if (!isFinite(n)) n = 0;
+    return (n * 100).toFixed(1) + "%";
+  };
+  const parseNum = (v) => {
+    if (v === null || v === undefined) return 0;
+    const s = String(v).replace(/[,$\s]/g, "").trim();
+    if (s === "") return 0;
+    const n = parseFloat(s);
+    return isNaN(n) ? 0 : n;
+  };
+
+  // ----- State -----
+  const defaultState = {
+    repName: "",
+    period: "",
+    lastUpdated: "",
+    licWeight: DEFAULT_LIC_WEIGHT,
+    q3LicQuota: "",
+    q4LicQuota: "",
+    q3MetQuota: "",
+    q4MetQuota: "",
+    q3Aviso: "",
+    q3Ghas: "",
+    q3Ghe: "",
+    q4Aviso: "",
+    q4Ghas: "",
+    q4Ghe: "",
+    months: ["", "", "", "", "", ""]
+  };
+
+  function load() {
+    try {
+      // Try current version first, then fall back to older versions for migration
+      let raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) raw = localStorage.getItem("quotaTracker.v2");
+      if (!raw) raw = localStorage.getItem("quotaTracker.v1");
+      if (!raw) return { ...defaultState };
+      const parsed = JSON.parse(raw);
+      // Older saves: combined q3Metered -> q3Ghas
+      if (parsed.q3Metered && !parsed.q3Ghas && !parsed.q3Ghe) {
+        parsed.q3Ghas = parsed.q3Metered;
+      }
+      delete parsed.q3Metered;
+      // Migrate licH2/metH2 (old 40/60 auto-split) into per-Q quota inputs.
+      // Carry the split forward as a starting point; rep can edit.
+      const parseN = (v) => {
+        const s = String(v == null ? "" : v).replace(/[,$\s]/g, "").trim();
+        const n = parseFloat(s);
+        return isNaN(n) ? 0 : n;
+      };
+      if (parsed.licH2 && !parsed.q3LicQuota && !parsed.q4LicQuota) {
+        const n = parseN(parsed.licH2);
+        if (n > 0) {
+          parsed.q3LicQuota = String(Math.round(n * 0.4));
+          parsed.q4LicQuota = String(Math.round(n * 0.6));
+        }
+      }
+      if (parsed.metH2 && !parsed.q3MetQuota && !parsed.q4MetQuota) {
+        const n = parseN(parsed.metH2);
+        if (n > 0) {
+          parsed.q3MetQuota = String(Math.round(n * 0.4));
+          parsed.q4MetQuota = String(Math.round(n * 0.6));
+        }
+      }
+      delete parsed.licH2;
+      delete parsed.metH2;
+      return { ...defaultState, ...parsed, months: Array.isArray(parsed.months) ? parsed.months.slice(0, 6).concat(Array(6).fill("")).slice(0, 6) : [...defaultState.months] };
+    } catch (e) {
+      return { ...defaultState };
+    }
+  }
+
+  function save(state) {
+    state.lastUpdated = new Date().toLocaleString();
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    const lu = document.getElementById("lastUpdated");
+    if (lu) lu.value = state.lastUpdated;
+    flashSaved();
+  }
+
+  let saveTimer = null;
+  function flashSaved() {
+    const el = document.getElementById("saveStatus");
+    el.textContent = "Saved";
+    el.classList.add("saved");
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      el.textContent = "Auto-saves to this browser";
+      el.classList.remove("saved");
+    }, 1200);
+  }
+
+  // ----- Render month rows -----
+  function buildMonthRows() {
+    const q3Body = document.getElementById("q3MetBody");
+    const q4Body = document.getElementById("q4MetBody");
+    q3Body.innerHTML = "";
+    q4Body.innerHTML = "";
+    MONTHS.forEach((label, i) => {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td class="label">${label}</td>
+        <td class="input-cell">
+          <input id="m${i}" class="num placeholder-projected" type="text" inputmode="decimal" placeholder="" data-idx="${i}" />
+        </td>`;
+      (i < 3 ? q3Body : q4Body).appendChild(tr);
+    });
+  }
+
+  // ----- Compute & render -----
+  function compute(state) {
+    const q3LicQuota = parseNum(state.q3LicQuota);
+    const q4LicQuota = parseNum(state.q4LicQuota);
+    const q3MetQuota = parseNum(state.q3MetQuota);
+    const q4MetQuota = parseNum(state.q4MetQuota);
+    const licH2 = q3LicQuota + q4LicQuota;
+    const metH2 = q3MetQuota + q4MetQuota;
+
+    const q3Aviso = parseNum(state.q3Aviso);
+    const q3Ghas = parseNum(state.q3Ghas);
+    const q3Ghe = parseNum(state.q3Ghe);
+    const q4Aviso = parseNum(state.q4Aviso);
+    const q4Ghas = parseNum(state.q4Ghas);
+    const q4Ghe = parseNum(state.q4Ghe);
+
+    const q3LicTotal = q3Aviso + q3Ghas + q3Ghe;
+    const q4LicTotal = q4Aviso + q4Ghas + q4Ghe;
+
+    // Months: rep-entered actuals only; empty = 0
+    const monthVals = [];
+    for (let i = 0; i < 6; i++) {
+      monthVals.push(parseNum(state.months[i]));
+    }
+    const q3MetTotal = monthVals[0] + monthVals[1] + monthVals[2];
+    const q4MetTotal = monthVals[3] + monthVals[4] + monthVals[5];
+    const metTotal = q3MetTotal + q4MetTotal;
+
+    // Per-stream % attainment per quarter
+    const q3LicPct = q3LicQuota > 0 ? q3LicTotal / q3LicQuota : 0;
+    const q3MetPct = q3MetQuota > 0 ? q3MetTotal / q3MetQuota : 0;
+    const q4LicPct = q4LicQuota > 0 ? q4LicTotal / q4LicQuota : 0;
+    const q4MetPct = q4MetQuota > 0 ? q4MetTotal / q4MetQuota : 0;
+
+    // Blended (weighted) attainment % per quarter
+    const w = getWeights(state);
+    const q3BlendedPct = w.licFrac * q3LicPct + w.metFrac * q3MetPct;
+    const q4BlendedPct = w.licFrac * q4LicPct + w.metFrac * q4MetPct;
+
+    // Raw dollar rollups per quarter
+    const q3Quota = q3LicQuota + q3MetQuota;
+    const q4Quota = q4LicQuota + q4MetQuota;
+    const q3Combined = q3LicTotal + q3MetTotal;
+    const q4Combined = q4LicTotal + q4MetTotal;
+    const q3Gap = q3Quota - q3Combined;
+    const q4Gap = q4Quota - q4Combined;
+
+    // H2 stream %
+    const licAttain = q3LicTotal + q4LicTotal;
+    const licPct = licH2 > 0 ? licAttain / licH2 : 0;
+    const metPct = metH2 > 0 ? metTotal / metH2 : 0;
+
+    // Overall blended H2 attainment %: weighted
+    const overallPct = w.licFrac * licPct + w.metFrac * metPct;
+    const overallQuota = licH2 + metH2;
+    const overallAttain = licAttain + metTotal;
+    const overallGap = overallQuota - overallAttain;
+
+    return {
+      licH2, metH2,
+      q3LicQuota, q4LicQuota, q3MetQuota, q4MetQuota,
+      q3LicTotal, q4LicTotal, q3MetTotal, q4MetTotal,
+      q3LicPct, q3MetPct, q4LicPct, q4MetPct,
+      q3Quota, q4Quota, q3Combined, q4Combined,
+      q3Gap, q4Gap, q3BlendedPct, q4BlendedPct,
+      monthVals, metTotal,
+      licAttain, licPct, metPct,
+      overallQuota, overallAttain, overallPct, overallGap
+    };
+  }
+
+  function statTone(pct) {
+    if (pct >= 1) return "good";
+    if (pct >= 0.7) return "warn";
+    return "bad";
+  }
+  function gapTone(gap) {
+    if (gap <= 0) return "good";
+    return "warn";
+  }
+
+  function render(state) {
+    const c = compute(state);
+    const w = getWeights(state);
+    const t = labelTokens(parseHalf(state.period));
+
+    // Apply dynamic Q/H labels everywhere with data-tpl
+    applyLabels(state);
+
+    // Update weight labels in headings and combined hint boxes
+    document.getElementById("licWeightLab").textContent = w.lic + "%";
+    document.getElementById("metWeightLab").textContent = w.met + "%";
+    document.getElementById("licWeightLab2").textContent = w.lic + "%";
+    document.getElementById("metWeightLab2").textContent = w.met + "%";
+    document.querySelectorAll(".weight-hint").forEach((el) => {
+      el.textContent = "License × " + w.lic + "% + Metered × " + w.met + "%";
+    });
+
+    // Update help text
+    const helpSum = document.getElementById("helpSummary");
+    const helpBody = document.getElementById("helpBody");
+    if (helpSum) helpSum.textContent = "How is the " + t.q2 + " attainment % calculated?";
+    if (helpBody) {
+      helpBody.textContent =
+        "License % = " + t.q2 + " license total ÷ " + t.q2 + " license quota. " +
+        "Metered % = " + t.q2 + " metered total ÷ " + t.q2 + " metered quota. " +
+        t.q2 + " blended % = (License % × " + w.lic + "%) + (Metered % × " + w.met + "%), " +
+        "so the higher-weighted stream moves the needle more. " +
+        "Enter metered actuals as each month closes; empty months count as zero.";
+    }
+
+    // Section 1: H2 totals computed from Q3+Q4 inputs
+    document.getElementById("licH2Total").textContent = fmtMoney(c.licH2);
+    document.getElementById("metH2Total").textContent = fmtMoney(c.metH2);
+
+    // Section 2: Q3
+    document.getElementById("q3LicQuotaLab").textContent = fmtMoney(c.q3LicQuota);
+    document.getElementById("q3MetQuotaLab").textContent = fmtMoney(c.q3MetQuota);
+    document.getElementById("q3LicTotal").textContent = fmtMoney(c.q3LicTotal);
+    document.getElementById("q3MetTotal").textContent = fmtMoney(c.q3MetTotal);
+    document.getElementById("q3LicPctVal").textContent = fmtPct(c.q3LicPct);
+    document.getElementById("q3MetPctVal").textContent = fmtPct(c.q3MetPct);
+    document.getElementById("q3Pct").textContent = fmtPct(c.q3BlendedPct);
+    document.getElementById("q3LicDetail").textContent =
+      fmtMoney(c.q3LicTotal) + " of " + fmtMoney(c.q3LicQuota);
+    document.getElementById("q3MetDetail").textContent =
+      fmtMoney(c.q3MetTotal) + " of " + fmtMoney(c.q3MetQuota);
+    const q3LicBar = document.getElementById("q3LicBar");
+    q3LicBar.style.width = Math.min(100, c.q3LicPct * 100) + "%";
+    q3LicBar.className = "bar " + statTone(c.q3LicPct);
+    const q3MetBar = document.getElementById("q3MetBar");
+    q3MetBar.style.width = Math.min(100, c.q3MetPct * 100) + "%";
+    q3MetBar.className = "bar " + statTone(c.q3MetPct);
+    const q3Bar = document.getElementById("q3Bar");
+    q3Bar.style.width = Math.min(100, c.q3BlendedPct * 100) + "%";
+    q3Bar.className = "bar " + statTone(c.q3BlendedPct);
+    document.getElementById("statQ3Lic").className = "stat " + statTone(c.q3LicPct);
+    document.getElementById("statQ3Met").className = "stat " + statTone(c.q3MetPct);
+    document.getElementById("statQ3Blended").className = "stat " + statTone(c.q3BlendedPct);
+
+    // Section 3: Q4
+    document.getElementById("q4LicQuotaLab").textContent = fmtMoney(c.q4LicQuota);
+    document.getElementById("q4MetQuotaLab").textContent = fmtMoney(c.q4MetQuota);
+    document.getElementById("q4LicTotal").textContent = fmtMoney(c.q4LicTotal);
+    document.getElementById("q4MetTotal").textContent = fmtMoney(c.q4MetTotal);
+    document.getElementById("q4LicPctVal").textContent = fmtPct(c.q4LicPct);
+    document.getElementById("q4MetPctVal").textContent = fmtPct(c.q4MetPct);
+    document.getElementById("q4Pct").textContent = fmtPct(c.q4BlendedPct);
+    document.getElementById("q4LicDetail").textContent =
+      fmtMoney(c.q4LicTotal) + " of " + fmtMoney(c.q4LicQuota);
+    document.getElementById("q4MetDetail").textContent =
+      fmtMoney(c.q4MetTotal) + " of " + fmtMoney(c.q4MetQuota);
+    const q4LicBar = document.getElementById("q4LicBar");
+    q4LicBar.style.width = Math.min(100, c.q4LicPct * 100) + "%";
+    q4LicBar.className = "bar " + statTone(c.q4LicPct);
+    const q4MetBar = document.getElementById("q4MetBar");
+    q4MetBar.style.width = Math.min(100, c.q4MetPct * 100) + "%";
+    q4MetBar.className = "bar " + statTone(c.q4MetPct);
+    const q4Bar = document.getElementById("q4Bar");
+    q4Bar.style.width = Math.min(100, c.q4BlendedPct * 100) + "%";
+    q4Bar.className = "bar " + statTone(c.q4BlendedPct);
+    document.getElementById("statQ4Lic").className = "stat " + statTone(c.q4LicPct);
+    document.getElementById("statQ4Met").className = "stat " + statTone(c.q4MetPct);
+    document.getElementById("statQ4Blended").className = "stat " + statTone(c.q4BlendedPct);
+
+    // Months: plain placeholder, no projection styling
+    for (let i = 0; i < 6; i++) {
+      const inp = document.getElementById("m" + i);
+      inp.placeholder = "0";
+      inp.classList.remove("placeholder-projected");
+    }
+
+    // Section 4: H2 rollup: three weighted attainment boxes
+    document.getElementById("h2LicPctVal").textContent = fmtPct(c.licPct);
+    document.getElementById("h2MetPctVal").textContent = fmtPct(c.metPct);
+    document.getElementById("overallPct").textContent = fmtPct(c.overallPct);
+    document.getElementById("h2LicDetail").textContent =
+      fmtMoney(c.licAttain) + " of " + fmtMoney(c.licH2);
+    document.getElementById("h2MetDetail").textContent =
+      fmtMoney(c.metTotal) + " of " + fmtMoney(c.metH2);
+    const h2LicBar = document.getElementById("h2LicBar");
+    h2LicBar.style.width = Math.min(100, c.licPct * 100) + "%";
+    h2LicBar.className = "bar " + statTone(c.licPct);
+    const h2MetBar = document.getElementById("h2MetBar");
+    h2MetBar.style.width = Math.min(100, c.metPct * 100) + "%";
+    h2MetBar.className = "bar " + statTone(c.metPct);
+    const overallBar = document.getElementById("overallBar");
+    overallBar.style.width = Math.min(100, c.overallPct * 100) + "%";
+    overallBar.className = "bar " + statTone(c.overallPct);
+    document.getElementById("statH2Lic").className = "stat " + statTone(c.licPct);
+    document.getElementById("statH2Met").className = "stat " + statTone(c.metPct);
+    document.getElementById("statH2Blended").className = "stat " + statTone(c.overallPct);
+  }
+
+  // ----- Wiring -----
+  let state = load();
+
+  function syncInputsFromState() {
+    document.getElementById("repName").value = state.repName || "";
+    document.getElementById("period").value = state.period || "";
+    document.getElementById("lastUpdated").value = state.lastUpdated || "";
+    const w = getWeights(state);
+    document.getElementById("licWeightInput").value = w.lic;
+    document.getElementById("metWeightInput").value = w.met;
+    document.getElementById("q3LicQuota").value = state.q3LicQuota || "";
+    document.getElementById("q4LicQuota").value = state.q4LicQuota || "";
+    document.getElementById("q3MetQuota").value = state.q3MetQuota || "";
+    document.getElementById("q4MetQuota").value = state.q4MetQuota || "";
+    document.getElementById("q3Aviso").value = state.q3Aviso || "";
+    document.getElementById("q3Ghas").value = state.q3Ghas || "";
+    document.getElementById("q3Ghe").value = state.q3Ghe || "";
+    document.getElementById("q4Aviso").value = state.q4Aviso || "";
+    document.getElementById("q4Ghas").value = state.q4Ghas || "";
+    document.getElementById("q4Ghe").value = state.q4Ghe || "";
+    for (let i = 0; i < 6; i++) {
+      const inp = document.getElementById("m" + i);
+      if (inp) inp.value = state.months[i] || "";
+    }
+  }
+
+  function attachField(id, key) {
+    const el = document.getElementById(id);
+    el.addEventListener("input", () => {
+      state[key] = el.value;
+      save(state);
+      render(state);
+    });
+  }
+
+  function init() {
+    buildMonthRows();
+    syncInputsFromState();
+    render(state);
+
+    attachField("repName", "repName");
+    attachField("period", "period");
+    attachField("q3LicQuota", "q3LicQuota");
+    attachField("q4LicQuota", "q4LicQuota");
+    attachField("q3MetQuota", "q3MetQuota");
+    attachField("q4MetQuota", "q4MetQuota");
+    attachField("q3Aviso", "q3Aviso");
+    attachField("q3Ghas", "q3Ghas");
+    attachField("q3Ghe", "q3Ghe");
+    attachField("q4Aviso", "q4Aviso");
+    attachField("q4Ghas", "q4Ghas");
+    attachField("q4Ghe", "q4Ghe");
+
+    // Weight inputs auto-balance to 100
+    function handleWeightChange(isLicense) {
+      return function () {
+        const licInp = document.getElementById("licWeightInput");
+        const metInp = document.getElementById("metWeightInput");
+        let v = parseInt(isLicense ? licInp.value : metInp.value, 10);
+        if (!isFinite(v)) v = 0;
+        v = Math.max(0, Math.min(100, v));
+        const lic = isLicense ? v : 100 - v;
+        state.licWeight = lic;
+        licInp.value = lic;
+        metInp.value = 100 - lic;
+        save(state);
+        render(state);
+      };
+    }
+    document.getElementById("licWeightInput").addEventListener("input", handleWeightChange(true));
+    document.getElementById("metWeightInput").addEventListener("input", handleWeightChange(false));
+
+    for (let i = 0; i < 6; i++) {
+      const inp = document.getElementById("m" + i);
+      inp.addEventListener("input", () => {
+        state.months[i] = inp.value;
+        save(state);
+        render(state);
+      });
+    }
+
+    document.getElementById("btnExport").addEventListener("click", () => {
+      const fname = (state.repName || "quota").replace(/\W+/g, "_").toLowerCase() + "_" +
+                    (state.period || "tracker").replace(/\W+/g, "_").toLowerCase() + ".json";
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = fname;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    });
+
+    document.getElementById("btnImport").addEventListener("click", () => {
+      document.getElementById("fileImport").click();
+    });
+    document.getElementById("fileImport").addEventListener("change", (ev) => {
+      const file = ev.target.files && ev.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          state = { ...defaultState, ...parsed, months: Array.isArray(parsed.months) ? parsed.months.slice(0, 6).concat(Array(6).fill("")).slice(0, 6) : [...defaultState.months] };
+          save(state);
+          syncInputsFromState();
+          render(state);
+        } catch (e) {
+          alert("That file does not look like a quota tracker backup.");
+        }
+      };
+      reader.readAsText(file);
+      ev.target.value = "";
+    });
+
+    document.getElementById("btnPrint").addEventListener("click", () => window.print());
+
+    document.getElementById("btnReset").addEventListener("click", () => {
+      if (!confirm("Reset all data? This cannot be undone (export a backup first if you want to keep it).")) return;
+      state = { ...defaultState, months: ["", "", "", "", "", ""] };
+      save(state);
+      syncInputsFromState();
+      render(state);
+    });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+})();
+</script>
+</body>
+</html>
