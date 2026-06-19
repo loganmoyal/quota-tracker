@@ -2,7 +2,11 @@
 
 A single-file HTML quota tracker for sales reps. License + Metered streams, separate per-quarter and per-half views, and a weighted combined attainment %.
 
-**Live app:** see the GitHub Pages URL in the repo's About panel (right sidebar) or under Settings -> Pages.
+## Open the app
+
+**>> https://loganmoyal.github.io/quota-tracker/ <<**
+
+Click that link (or copy it into any browser) to use the tracker. Bookmark it for quick access.
 
 The whole app is one file (`index.html`). No install, no server, no accounts. Open it in any modern browser and your data saves to that browser's local storage.
 
